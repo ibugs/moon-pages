@@ -63,6 +63,34 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             export.public_payload(payload, lambda curve: {"sharpe": None})
 
+    def test_three_atlas_trades_only_expose_full_details_for_the_first(self):
+        payload = source_payload()
+        atlas = payload["strategies"][1]
+        original = atlas["recent_trades"][0]
+        atlas["recent_trades"] = [
+            dict(original, ts=f"2026-11-26T09:00:0{9-i}+08:00",
+                 symbol=f"TEST.demo{i}", offset="OPEN" if i == 1 else "CLOSE",
+                 trade_price=10.5+i, traded=2+i, close_pnl=-3.5-i)
+            for i in range(5)
+        ]
+        untouched = copy.deepcopy(payload)
+        result = export.public_payload(payload, lambda curve: {"sharpe": 1.25})
+        rows = result["strategies"][1]["recent_trades"]
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["direction"], "BUY")
+        self.assertEqual(rows[0]["offset"], "CLOSE")
+        self.assertEqual(rows[0]["trade_price"], 10.5)
+        self.assertEqual(rows[0]["traded"], 2)
+        for index in (1, 2):
+            for field in ("direction", "offset", "trade_price", "traded"):
+                self.assertEqual(rows[index][field], "***")
+            for field in ("ts", "symbol", "close_pnl"):
+                self.assertEqual(rows[index][field], atlas["recent_trades"][index][field])
+            self.assertNotIn("order_id", rows[index])
+        self.assertEqual(rows[1]["close_pnl_display"], "—")
+        self.assertNotIn("close_pnl_display", rows[2])
+        self.assertEqual(payload, untouched)
+
     def test_hidden_strategies_are_excluded_and_launch_dates_are_public(self):
         payload = source_payload()
         for view in ("all", "dzi"):

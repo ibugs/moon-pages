@@ -28,11 +28,15 @@ def public_payload(payload, risk_metrics):
             raise ValueError("Missing performance curve; keeping the previous snapshot")
         trades = []
         if strategy["view"] == "atlas":
-            trades = [
-                {field: trade.get(field) for field in
-                 ("ts", "symbol", "direction", "offset", "trade_price", "traded", "close_pnl")}
-                for trade in strategy["recent_trades"][:1]
-            ]
+            for index, trade in enumerate(strategy["recent_trades"][:3]):
+                row = {field: trade.get(field) for field in
+                       ("ts", "symbol", "direction", "offset", "trade_price", "traded", "close_pnl")}
+                if index:
+                    if trade.get("offset") == "OPEN":
+                        row["close_pnl_display"] = "—"
+                    for field in ("direction", "offset", "trade_price", "traded"):
+                        row[field] = "***"
+                trades.append(row)
         strategies.append({
             "view": strategy["view"],
             "title": strategy["title"],
