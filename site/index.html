@@ -20,7 +20,7 @@ main{max-width:1920px;margin:auto;padding:22px 24px 40px}.strategy{margin-bottom
 #contact-open{visibility:hidden;opacity:0;pointer-events:none}#contact-open.scroll-visible{visibility:visible;opacity:1;pointer-events:auto}
 .contact-dialog{width:360px;max-width:calc(100% - 32px);max-height:calc(100vh - 32px);padding:16px;border:1px solid var(--line);border-radius:18px;color:var(--ink);background:#fff;overflow:auto}.contact-dialog::backdrop{background:#19324d66}.contact-heading{display:flex;justify-content:flex-end;margin-bottom:8px}
 .contact-wechat{padding:26px 0 22px;text-align:center;color:var(--blue);font-size:18px;line-height:1.6;white-space:nowrap}.contact-wechat strong{font-size:22px;font-weight:600}
-.contact-note{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:#f0f6fc;color:#4f6f8f;font-size:14px;line-height:1.75;text-align:center}
+.contact-note{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:#f0f6fc;color:#4f6f8f;font-size:14px;line-height:1.75;text-align:left}.contact-note p{margin:0;text-wrap:balance}.contact-note p+p{margin-top:10px}
 .trade-more{margin:10px 0 0;padding:12px;color:var(--blue);font-size:14px;font-weight:600;line-height:1.6;text-align:center}
 @media(min-width:1600px){.chart svg{height:430px}.chart svg.with-drawdown{height:612px}}
 @media(max-width:700px){.toolbar{padding:14px 12px}.topline{gap:8px;margin-bottom:10px}.status{font-size:12px}.controls{gap:8px}.ranges{width:100%;justify-content:space-between;gap:2px}.range{padding:8px 3px;font-size:12px}.strategies a{padding:6px 10px}.strategy{padding:12px;margin-bottom:18px;border-radius:14px}main{padding:14px 10px 24px}.strategy-heading{margin-bottom:8px}h2{font-size:18px}.chart{padding:12px 4px 2px}.chart svg{height:250px}.metrics{display:grid;grid-template-columns:max-content max-content;padding:0 8px;gap:8px 12px;font-size:12px}.metrics strong{font-size:14px}.monthly,.trades{padding:7px}.monthly table{min-width:1000px}.trades .table-wrap{max-height:250px}.date{font-size:12px}.trade-date,.trade-time{display:block}}
@@ -41,7 +41,12 @@ main{max-width:1920px;margin:auto;padding:22px 24px 40px}.strategy{margin-bottom
 <dialog class="contact-dialog" id="contact-dialog" aria-label="微信联系方式">
  <div class="contact-heading"><button type="button" class="contact-button" id="contact-close" autofocus>关闭</button></div>
  <div class="contact-wechat">微信号：<strong>RudyWang-</strong></div>
- <p class="contact-note">不接MOM，不接个人资金。<br>不卖课；只做合规产品，<br>请实名介绍自己，否则不会通过。</p>
+ <div class="contact-note">
+  <p>不承接个人资金委托，不销售课程。</p>
+  <p>提供职业规划与个人量化相关的付费咨询服务。</p>
+  <p>仅开展合规产品相关业务。</p>
+  <p>添加好友请注明真实姓名，并简要介绍个人背景及来意，<br>未按要求提供信息的申请，恕不通过。</p>
+ </div>
 </dialog>
 <main id="content" aria-busy="true"><div class="notice">正在加载净值曲线、月收益和最近成交…</div></main>
 <div class="refresh-status" id="refresh-status" role="status">正在读取业绩…</div>
