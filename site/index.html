@@ -20,7 +20,7 @@ main{max-width:1920px;margin:auto;padding:22px 24px 40px}.strategy{margin-bottom
 .refresh-status{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:#f8fbfff5;color:#6785a7;font-size:12px;line-height:18px;white-space:nowrap;pointer-events:none}main{padding-bottom:64px}
 #contact-open{visibility:hidden;opacity:0;pointer-events:none}#contact-open.scroll-visible{visibility:visible;opacity:1;pointer-events:auto}
 .contact-dialog{width:360px;max-width:calc(100% - 32px);max-height:calc(100vh - 32px);padding:16px;border:1px solid var(--line);border-radius:18px;color:var(--ink);background:#fff;overflow:auto}.contact-dialog::backdrop{background:#19324d66}.contact-heading{display:flex;justify-content:flex-end;margin-bottom:8px}
-.contact-email{padding:26px 0 22px;text-align:center;color:var(--blue);font-size:18px;line-height:1.6}.contact-email a{display:inline-block;max-width:100%;color:inherit;font-size:22px;font-weight:600;overflow-wrap:anywhere;text-decoration:none}
+.contact-email{padding:26px 0 22px;text-align:center;color:var(--blue);font-size:18px;line-height:1.6}.contact-email-copy{display:inline-block;max-width:100%;padding:0;border:0;background:transparent;color:inherit;font-size:22px;font-weight:600;overflow-wrap:anywhere;white-space:normal;user-select:text}.contact-copy-status{min-height:20px;margin-top:6px;color:#4f6f8f;font-size:14px;line-height:20px}
 .contact-note{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:#f0f6fc;color:#4f6f8f;font-size:14px;line-height:26px;text-align:left;letter-spacing:0;word-spacing:0}.contact-note p{margin:0;text-wrap:balance}.contact-note p+p{margin-top:12px}
 .trade-more{margin:10px 0 0;padding:12px;color:var(--blue);font-size:14px;font-weight:600;line-height:1.6;text-align:center}
 .site-motto{margin:0 auto;padding:0 24px 88px;color:#7b8189;font-family:"Moon Motto","STKaiti","KaiTi",serif;font-size:clamp(17px,2.5vw,22px);font-weight:400;line-height:1.8;letter-spacing:.08em;text-align:center;text-wrap:balance}
@@ -43,7 +43,7 @@ main{max-width:1920px;margin:auto;padding:22px 24px 40px}.strategy{margin-bottom
 </header>
 <dialog class="contact-dialog" id="contact-dialog" aria-label="邮箱联系方式">
  <div class="contact-heading"><button type="button" class="contact-button" id="contact-close" autofocus>关闭</button></div>
- <div class="contact-email">邮箱：<a href="mailto:rudywang1202@163.com">rudywang1202@163.com</a></div>
+ <div class="contact-email">邮箱：<button type="button" class="contact-email-copy" id="contact-email-copy" title="点击复制邮箱地址" aria-describedby="contact-copy-status">rudywang1202@163.com</button><div class="contact-copy-status" id="contact-copy-status" role="status">点击邮箱地址即可复制</div></div>
  <div class="contact-note">
   <p>不接受个人资金委托，仅开展合规产品相关业务。</p>
   <p>提供职业规划及个人量化领域的付费咨询服务。</p>
@@ -62,6 +62,15 @@ const contactDialog = document.getElementById('contact-dialog'), contactOpen = d
 contactOpen.addEventListener('click',()=>{contactDialog.showModal();contactOpen.setAttribute('aria-expanded','true');});
 document.getElementById('contact-close').addEventListener('click',()=>contactDialog.close());
 contactDialog.addEventListener('close',()=>contactOpen.setAttribute('aria-expanded','false'));
+const contactEmail=document.getElementById('contact-email-copy'), contactCopyStatus=document.getElementById('contact-copy-status');
+contactEmail.addEventListener('click',async()=>{
+ try {
+  await navigator.clipboard.writeText(contactEmail.textContent);
+  contactCopyStatus.textContent='已复制到剪贴板';
+ } catch {
+  contactCopyStatus.textContent='复制失败，请手动复制邮箱地址';
+ }
+});
 let contactScrollY=window.scrollY;
 window.addEventListener('scroll',()=>{
  const current=window.scrollY;
