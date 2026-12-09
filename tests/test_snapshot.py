@@ -27,7 +27,7 @@ def source_payload():
     }
     return {"period": "ytd", "updated_at": "2026-11-26 09:00:00",
             "access": {"credential": "DEMO_PRIVATE_VALUE"},
-            "strategies": [dict(copy.deepcopy(strategy), view=view) for view in export.VIEWS]}
+            "strategies": [dict(copy.deepcopy(strategy), view=view) for view in export.SOURCE_VIEWS]}
 
 
 class SnapshotTests(unittest.TestCase):
@@ -45,17 +45,15 @@ class SnapshotTests(unittest.TestCase):
         self.assertNotIn("account_id", serialized)
         self.assertEqual(result["strategies"][0]["recent_trades"], [])
 
-    def test_preserves_performance_and_trade_values(self):
+    def test_preserves_performance_values(self):
         payload = source_payload()
         result = export.public_payload(payload, lambda curve: {"sharpe": 1.25})
-        for original, public in zip(payload["strategies"], result["strategies"]):
+        for public in result["strategies"]:
+            original = next(s for s in payload["strategies"] if s["view"] == public["view"])
             self.assertEqual(original["equity_curve"], public["equity_curve"])
             self.assertEqual(original["monthly_returns"], public["monthly_returns"])
             self.assertEqual(original["annual_returns"], public["annual_returns"])
             self.assertEqual(public["risk_metrics"]["sharpe"], 1.25)
-        trade = result["strategies"][1]["recent_trades"][0]
-        self.assertEqual(trade["trade_price"], 10.5)
-        self.assertEqual(trade["close_pnl"], -3.5)
 
     def test_rejects_incomplete_source(self):
         payload = source_payload()
@@ -63,45 +61,32 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             export.public_payload(payload, lambda curve: {"sharpe": None})
 
-    def test_three_atlas_trades_only_expose_full_details_for_the_first(self):
+    def test_atlas_and_its_trades_are_excluded_without_mutating_source(self):
         payload = source_payload()
-        atlas = payload["strategies"][1]
-        original = atlas["recent_trades"][0]
-        atlas["recent_trades"] = [
-            dict(original, ts=f"2026-11-26T09:00:0{9-i}+08:00",
-                 symbol=f"TEST.demo{i}", offset="OPEN" if i == 1 else "CLOSE",
-                 trade_price=10.5+i, traded=2+i, close_pnl=-3.5-i)
-            for i in range(5)
-        ]
         untouched = copy.deepcopy(payload)
         result = export.public_payload(payload, lambda curve: {"sharpe": 1.25})
-        rows = result["strategies"][1]["recent_trades"]
-        self.assertEqual(len(rows), 3)
-        self.assertEqual(rows[0]["direction"], "BUY")
-        self.assertEqual(rows[0]["offset"], "CLOSE")
-        self.assertEqual(rows[0]["trade_price"], 10.5)
-        self.assertEqual(rows[0]["traded"], 2)
-        for index in (1, 2):
-            for field in ("direction", "offset", "trade_price", "traded"):
-                self.assertEqual(rows[index][field], "***")
-            for field in ("ts", "symbol", "close_pnl"):
-                self.assertEqual(rows[index][field], atlas["recent_trades"][index][field])
-            self.assertNotIn("order_id", rows[index])
-        self.assertEqual(rows[1]["close_pnl_display"], "—")
-        self.assertNotIn("close_pnl_display", rows[2])
+        self.assertEqual([s["view"] for s in result["strategies"]], ["all-pro"])
+        self.assertEqual(result["strategies"][0]["recent_trades"], [])
+        self.assertNotIn("TEST.demo", json.dumps(result))
         self.assertEqual(payload, untouched)
 
     def test_hidden_strategies_are_excluded_and_launch_dates_are_public(self):
         payload = source_payload()
-        for view in ("all", "dzi"):
+        for view in ("all", "mas", "dzi", "atlas", "future-strategy"):
             hidden = dict(copy.deepcopy(payload["strategies"][0]), view=view)
             payload["strategies"].insert(1, hidden)
         result = export.public_payload(payload, lambda curve: {"sharpe": 1.25})
-        self.assertEqual([s["view"] for s in result["strategies"]], ["all-pro", "atlas"])
+        self.assertEqual([s["view"] for s in result["strategies"]], ["all-pro"])
         self.assertEqual([s["launch_date"] for s in result["strategies"]],
-                         ["20261126", "20260927"])
-        self.assertNotIn('"all"', json.dumps(result))
-        self.assertNotIn('"dzi"', json.dumps(result))
+                         ["20261126"])
+        for view in ("all", "mas", "dzi", "atlas", "future-strategy"):
+            self.assertNotIn(json.dumps(view), json.dumps(result))
+
+    def test_rejects_source_without_all_weather_2(self):
+        payload = source_payload()
+        payload["strategies"] = [s for s in payload["strategies"] if s["view"] != "all-pro"]
+        with self.assertRaises(ValueError):
+            export.public_payload(payload, lambda curve: {"sharpe": None})
 
     def test_launch_period_can_wait_for_first_available_record(self):
         payload = source_payload()

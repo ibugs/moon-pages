@@ -9,9 +9,9 @@ from pathlib import Path
 import sys
 
 PERIODS = ("10y", "5y", "3y", "1y", "ytd", "since_launch")
-VIEWS = ("all-pro", "atlas")
+VIEWS = ("all-pro",)
 SOURCE_VIEWS = ("all-pro", "all", "mas", "dzi", "atlas")
-LAUNCH_DATES = {"all-pro": "20261126", "atlas": "20260927"}
+LAUNCH_DATES = {"all-pro": "20261126"}
 BEIJING = datetime.timezone(datetime.timedelta(hours=8))
 
 
@@ -26,17 +26,6 @@ def public_payload(payload, risk_metrics):
         ]
         if not curve and payload["period"] != "since_launch":
             raise ValueError("Missing performance curve; keeping the previous snapshot")
-        trades = []
-        if strategy["view"] == "atlas":
-            for index, trade in enumerate(strategy["recent_trades"][:3]):
-                row = {field: trade.get(field) for field in
-                       ("ts", "symbol", "direction", "offset", "trade_price", "traded", "close_pnl")}
-                if index:
-                    if trade.get("offset") == "OPEN":
-                        row["close_pnl_display"] = "—"
-                    for field in ("direction", "offset", "trade_price", "traded"):
-                        row[field] = "***"
-                trades.append(row)
         strategies.append({
             "view": strategy["view"],
             "title": strategy["title"],
@@ -52,7 +41,7 @@ def public_payload(payload, risk_metrics):
                 {field: row[field] for field in ("year", "return_pct", "end_date")}
                 for row in strategy["annual_returns"]
             ],
-            "recent_trades": trades,
+            "recent_trades": [],
             "risk_metrics": {"sharpe": risk_metrics(strategy["equity_curve"])["sharpe"] if curve else None},
         })
     if tuple(strategy["view"] for strategy in strategies) != VIEWS:
