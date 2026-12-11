@@ -9,27 +9,31 @@ from pathlib import Path
 import sys
 
 PERIODS = ("10y", "5y", "3y", "1y", "ytd", "since_launch")
-VIEWS = ("all-pro",)
-SOURCE_VIEWS = ("all-pro", "all", "mas", "mas-if", "dzi", "atlas")
-LAUNCH_DATES = {"all-pro": "20261126"}
+PUBLIC_STRATEGIES = {
+    "all-pro": {"title": "全天候2.0", "launch_date": "20261126"},
+}
 BEIJING = datetime.timezone(datetime.timedelta(hours=8))
 
 
 def public_payload(payload, risk_metrics):
+    selected = [s for s in payload["strategies"] if s["view"] in PUBLIC_STRATEGIES]
+    if (len(selected) != len(PUBLIC_STRATEGIES)
+            or {s["view"] for s in selected} != set(PUBLIC_STRATEGIES)):
+        raise ValueError("Unexpected strategy list; keeping the previous snapshot")
+    by_view = {s["view"]: s for s in selected}
     strategies = []
-    for strategy in payload["strategies"]:
-        if strategy["view"] not in VIEWS:
-            continue
+    for view, config in PUBLIC_STRATEGIES.items():
+        strategy = by_view[view]
         curve = [
             {field: point[field] for field in ("date", "net_value", "drawdown")}
             for point in strategy["equity_curve"]
         ]
         if not curve and payload["period"] != "since_launch":
-            raise ValueError("Missing performance curve; keeping the previous snapshot")
+            raise ValueError(f"Missing performance curve for {view}; keeping the previous snapshot")
         strategies.append({
             "view": strategy["view"],
             "title": strategy["title"],
-            "launch_date": LAUNCH_DATES[strategy["view"]],
+            "launch_date": config["launch_date"],
             "start_date": strategy["start_date"],
             "end_date": strategy["end_date"],
             "equity_curve": curve,
@@ -44,30 +48,29 @@ def public_payload(payload, risk_metrics):
             "recent_trades": [],
             "risk_metrics": {"sharpe": risk_metrics(strategy["equity_curve"])["sharpe"] if curve else None},
         })
-    if tuple(strategy["view"] for strategy in strategies) != VIEWS:
-        raise ValueError("Unexpected strategy list; keeping the previous snapshot")
     return {"period": payload["period"], "updated_at": payload["updated_at"],
             "strategies": strategies}
 
 
-def launch_payload(payloads, moon, today):
-    payload = moon.build_moon_payload(payloads, "10y", today=today)
-    sources = dict(zip(SOURCE_VIEWS, payloads))
+def build_period_payload(sources, period, moon, today):
+    end = today.strftime("%Y%m%d")
     strategies = []
-    for strategy in payload["strategies"]:
-        view = strategy["view"]
-        if view not in VIEWS:
-            continue
+    for view, config in PUBLIC_STRATEGIES.items():
         source = sources[view]
-        brief = source.get("all_weather") or next(iter(source.get("brief", [])), {})
+        brief = source["all_weather"]
         full = brief.get("history_curve") or brief.get("equity_curve", [])
-        chart, monthly, annual = moon.performance_series(
-            full, LAUNCH_DATES[view], today.strftime("%Y%m%d"))
+        if period == "since_launch":
+            start = config["launch_date"]
+        else:
+            start = "20200101" if period == "10y" else max(moon.period_start(period, today), "20200101")
+            full = [point for point in full if str(point["date"]) >= "20200101"]
+        chart, monthly, annual = moon.performance_series(full, start, end)
         strategies.append(dict(
-            strategy, start_date=chart[0]["date"] if chart else None,
+            view=view, title=config["title"], start_date=chart[0]["date"] if chart else None,
             end_date=chart[-1]["date"] if chart else None,
             equity_curve=chart, monthly_returns=monthly, annual_returns=annual))
-    return dict(payload, period="since_launch", strategies=strategies)
+    return dict(period=period, updated_at=sources[next(iter(PUBLIC_STRATEGIES))]["updated_at"],
+                strategies=strategies)
 
 
 async def build_snapshot(dashboard, moon):
@@ -76,19 +79,23 @@ async def build_snapshot(dashboard, moon):
         credential = await redis.get(dashboard.AUTH_TOKEN_KEY)
         if not credential:
             raise RuntimeError("Dashboard data source is unavailable")
-        payloads = await asyncio.gather(*(
-            dashboard.get_all_dashboards(
-                token=credential, view=view,
-                period_years=dashboard.AllWeatherPeriodYears.RECENT_10)
-            for view in SOURCE_VIEWS
-        ))
-        if any(payload.get("error") for payload in payloads):
-            raise RuntimeError("Dashboard data export failed")
+        sources = {}
+        for view in PUBLIC_STRATEGIES:
+            try:
+                source = await dashboard.get_all_dashboards(
+                    token=credential, view=view,
+                    period_years=dashboard.AllWeatherPeriodYears.RECENT_10)
+            except Exception:
+                raise RuntimeError(f"Public strategy data export failed: {view}") from None
+            if source.get("error"):
+                raise RuntimeError(f"Public strategy data export failed: {view}")
+            if source.get("view") != view or "all_weather" not in source:
+                raise ValueError(f"Unexpected public strategy source: {view}")
+            sources[view] = source
         today = datetime.datetime.now(BEIJING).date()
         periods = {}
         for period in PERIODS:
-            payload = (launch_payload(payloads, moon, today) if period == "since_launch"
-                       else moon.build_moon_payload(payloads, period, today=today))
+            payload = build_period_payload(sources, period, moon, today)
             periods[period] = public_payload(payload, dashboard.build_all_weather_risk_metrics)
         return {"schema_version": 1,
                 "generated_at": datetime.datetime.now(BEIJING).isoformat(timespec="seconds"),
@@ -118,7 +125,7 @@ def main():
     moon = importlib.import_module("moon_dashboard")
     snapshot = asyncio.run(build_snapshot(dashboard, moon))
     output = write_snapshot(snapshot, args.output_dir)
-    print(f"Exported {len(PERIODS)} periods, {len(VIEWS)} strategies; {output.stat().st_size} bytes")
+    print(f"Exported {len(PERIODS)} periods, {len(PUBLIC_STRATEGIES)} strategies; {output.stat().st_size} bytes")
 
 
 if __name__ == "__main__":
