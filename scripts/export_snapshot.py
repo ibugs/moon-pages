@@ -10,7 +10,7 @@ import sys
 
 PERIODS = ("10y", "5y", "3y", "1y", "ytd", "since_launch")
 VIEWS = ("all-pro",)
-SOURCE_VIEWS = ("all-pro", "all", "mas", "dzi", "atlas")
+SOURCE_VIEWS = ("all-pro", "all", "mas", "mas-if", "dzi", "atlas")
 LAUNCH_DATES = {"all-pro": "20261126"}
 BEIJING = datetime.timezone(datetime.timedelta(hours=8))
 
