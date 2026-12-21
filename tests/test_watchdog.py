@@ -31,6 +31,12 @@ class WatchdogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             w.generated_at('2026-12-21T15:20:03')
 
+    def test_recovery_confirmation_requires_public_update(self):
+        with patch.object(w.time, 'sleep'), patch.object(w, 'public_timestamp', return_value=97000):
+            self.assertFalse(w.verify_recovery(100000))
+        with patch.object(w.time, 'sleep'), patch.object(w, 'public_timestamp', return_value=100000):
+            self.assertTrue(w.verify_recovery(100000))
+
     def test_recovery_preserves_json_and_pushes_only_snapshot(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)

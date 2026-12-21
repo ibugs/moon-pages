@@ -88,14 +88,16 @@ def verify_recovery(remote):
         try:
             if remote - public_timestamp() < 1800:
                 print('OK: recovered public snapshot verified', flush=True)
-                return
+                return True
         except (OSError, ValueError):
             pass
     print('ALERT: public recovery not verified; next check will retry after cooldown', flush=True)
+    return False
 
 
 def main():
     now = time.time()
+    unresolved = False
     props = timer_properties()
     if props.get('ActiveState') != 'active' or props.get('UnitFileState') != 'enabled':
         run('systemctl', '--user', 'enable', '--now', 'moon-pages-export.timer')
@@ -107,11 +109,16 @@ def main():
     if result not in ('success', '') or (trigger is not None and trigger - local >= 900):
         print('ALERT: export service failed or local export is older than the latest timer trigger', flush=True)
         if in_push_window(dt.datetime.now(BEIJING)):
+            previous_local = local
             run('systemctl', '--user', 'start', 'moon-pages-export.service', timeout=270)
             local = generated_at(json.loads((ROOT / 'site/data/moon.json').read_text())['generated_at'])
             print('RECOVERY: retried export; generated_at=' + dt.datetime.fromtimestamp(local, BEIJING).isoformat(), flush=True)
+            if local <= previous_local:
+                print('ALERT: export retry did not produce a newer snapshot', flush=True)
+                unresolved = True
         else:
             print('INFO: export retry deferred until the publishing window', flush=True)
+            unresolved = True
     public = public_timestamp()
     with tempfile.TemporaryDirectory(prefix='moon-watchdog-') as temp:
         repo = Path(temp) / 'repo'
@@ -123,11 +130,14 @@ def main():
             dt.datetime.fromtimestamp(public, BEIJING).isoformat(), remote - public), flush=True)
         if should_recover_pages(remote, public, now, read_last_recovery()):
             repair_pages(repo, now)
-            verify_recovery(remote)
+            unresolved |= not verify_recovery(remote)
         elif remote - public >= 1800:
             print('ALERT: stale Pages detected; recovery suppressed by cooldown or invalid future timestamp', flush=True)
+            unresolved = True
         else:
             print('OK: public snapshot is current relative to repository', flush=True)
+    if unresolved:
+        raise RuntimeError('publishing remains unresolved')
 
 
 if __name__ == '__main__':
