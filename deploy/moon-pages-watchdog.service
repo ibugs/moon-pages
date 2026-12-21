@@ -1,0 +1,11 @@
+[Unit]
+Description=Check and recover MOON Pages publishing
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=GIT_TERMINAL_PROMPT=0
+Environment="GIT_SSH_COMMAND=/usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=20"
+ExecStart=%h/miniconda3/envs/tianqin/bin/python %h/project/moon-pages/scripts/watchdog.py
+TimeoutStartSec=900
